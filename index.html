@@ -183,7 +183,7 @@
       </div>
     </header>
 
-    <!-- Banner Antrean Upload Drive Tertunda (Muncul jika ada foto pending) -->
+    <!-- Banner Antrean Upload Drive Tertunda -->
     <div id="pendingQueueBar" class="hidden mx-3 mt-3 px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-between gap-2 text-xs">
       <div class="text-amber-200 font-semibold">
         <i class="fa-solid fa-cloud-arrow-up mr-1.5 text-amber-400"></i>
@@ -303,7 +303,61 @@
     </section>
 
     <!-- ==================== 4. JENDELA KAMERA LUAS + OVERLAY WATERMARK ==================== -->
-    <section class="mx-3 mt-3">
+    <section class="mx-3 mt-3 space-y-2.5">
+      <!-- Pemilih Mode: Single Foto vs Collage 4 Foto (2x2) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2 flex items-center justify-between gap-2">
+        <div class="grid grid-cols-2 gap-1.5 flex-1">
+          <button
+            id="modeSingleBtn"
+            type="button"
+            class="py-2 px-3 rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition"
+          >
+            <i class="fa-regular fa-image"></i>
+            <span>Single Foto (1)</span>
+          </button>
+          <button
+            id="modeCollageBtn"
+            type="button"
+            class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+          >
+            <i class="fa-solid fa-table-cells-large"></i>
+            <span>Collage 4 Foto (2×2)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Strip Slot 4 Foto (Muncul saat mode Collage aktif) -->
+      <div id="collageSlotsBar" class="hidden bg-slate-900 border border-sky-500/30 rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-sky-300">
+            <i class="fa-solid fa-layer-group mr-1"></i>
+            Slot Collage 2×2: <span id="collageProgressText" class="text-white">0 / 4 Foto</span>
+          </span>
+          <button id="resetCollageBtn" type="button" class="text-rose-400 hover:underline font-semibold">
+            Reset 4 Slot
+          </button>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <div data-slot="0" class="collage-slot relative aspect-square rounded-xl bg-slate-950 border-2 border-sky-400 overflow-hidden flex flex-col items-center justify-center text-[10px] font-bold text-slate-400">
+            <span>Atas Kiri (1)</span>
+            <img class="hidden w-full h-full object-cover" alt="Slot 1" />
+          </div>
+          <div data-slot="1" class="collage-slot relative aspect-square rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex flex-col items-center justify-center text-[10px] font-bold text-slate-400">
+            <span>Atas Kanan (2)</span>
+            <img class="hidden w-full h-full object-cover" alt="Slot 2" />
+          </div>
+          <div data-slot="2" class="collage-slot relative aspect-square rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex flex-col items-center justify-center text-[10px] font-bold text-slate-400">
+            <span>Bawah Kiri (3)</span>
+            <img class="hidden w-full h-full object-cover" alt="Slot 3" />
+          </div>
+          <div data-slot="3" class="collage-slot relative aspect-square rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex flex-col items-center justify-center text-[10px] font-bold text-slate-400">
+            <span>Bawah Kanan (4)</span>
+            <img class="hidden w-full h-full object-cover" alt="Slot 4" />
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400">Tip: Ketuk thumbnail foto yang sudah terambil untuk mengulang slot tersebut.</p>
+      </div>
+
       <div class="relative w-full aspect-[3/4] sm:aspect-[4/3] rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl">
         <video
           id="mainCameraVideo"
@@ -380,14 +434,14 @@
         </div>
       </div>
 
-      <div class="mt-3 flex items-center gap-2.5">
+      <div class="flex items-center gap-2.5">
         <button
           id="captureBtn"
           type="button"
-          class="flex-1 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2.5 transition"
+          class="flex-1 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-black text-sm sm:text-base tracking-wide shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2.5 transition"
         >
           <i class="fa-solid fa-camera text-lg"></i>
-          AMBIL FOTO & WATERMARK (JPG)
+          <span id="captureBtnLabel">AMBIL FOTO & WATERMARK (JPG)</span>
         </button>
 
         <button
@@ -572,7 +626,6 @@
     const MASTER_USER_SHEET_ID = "1Xc3w285-yP1iGnU5Q8gDnaQresqyg98YfNPMM8qwx5M";
     const MASTER_USER_CSV_URL = `https://docs.google.com/spreadsheets/d/${MASTER_USER_SHEET_ID}/export?format=csv&gid=0`;
 
-    // Ganti dengan URL Web App Google Apps Script Anda
     const GAS_UPLOAD_URL = "MASUKKAN_WEB_APP_URL_GAS_ANDA";
     const GAS_SECRET_TOKEN = "";
 
@@ -606,6 +659,9 @@
       codeReader: null,
       scanControls: null,
       manualTimeMode: false,
+      captureMode: "single", // "single" | "collage"
+      collageFrames: [null, null, null, null],
+      targetCollageSlot: null,
       gps: {
         lat: null,
         lng: null,
@@ -623,7 +679,7 @@
     };
 
     // =========================================================================
-    // INDEXEDDB HELPER (MASTER DATA, USER, & ANTREAN UPLOAD GAS)
+    // INDEXEDDB HELPER
     // =========================================================================
     const DB_NAME = "TimestampUniversalCS77_DB";
     const DB_VERSION = 3;
@@ -961,7 +1017,7 @@
     window.addEventListener("offline", updateNetworkUI);
 
     // =========================================================================
-    // AUTENTIKASI KODE USER & PASSWORD (DARI master_user)
+    // AUTENTIKASI KODE USER & PASSWORD
     // =========================================================================
     async function initAuth() {
       updateNetworkUI();
@@ -1071,7 +1127,91 @@
     });
 
     // =========================================================================
-    // WAKTU & TANGGAL (PRIORITAS, BISA DIEDIT MANUAL)
+    // MODE SINGLE FOTO VS COLLAGE 4 FOTO (2x2)
+    // =========================================================================
+    function setCaptureMode(mode) {
+      state.captureMode = mode;
+      const isCollage = mode === "collage";
+
+      if (isCollage) {
+        $("modeCollageBtn").className = "py-2 px-3 rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition";
+        $("modeSingleBtn").className = "py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition";
+        $("collageSlotsBar").classList.remove("hidden");
+        updateCollageSlotsUI();
+      } else {
+        $("modeSingleBtn").className = "py-2 px-3 rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition";
+        $("modeCollageBtn").className = "py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition";
+        $("collageSlotsBar").classList.add("hidden");
+        $("captureBtnLabel").textContent = "AMBIL FOTO & WATERMARK (JPG)";
+      }
+    }
+
+    function getNextEmptyCollageSlot() {
+      if (state.targetCollageSlot !== null) return state.targetCollageSlot;
+      const idx = state.collageFrames.findIndex((f) => !f);
+      return idx === -1 ? 0 : idx;
+    }
+
+    function updateCollageSlotsUI() {
+      const filled = state.collageFrames.filter(Boolean).length;
+      $("collageProgressText").textContent = `${filled} / 4 Foto`;
+
+      const activeSlot = getNextEmptyCollageSlot();
+      const slotEls = document.querySelectorAll(".collage-slot");
+      slotEls.forEach((el) => {
+        const idx = Number(el.dataset.slot);
+        const img = el.querySelector("img");
+        const span = el.querySelector("span");
+
+        if (state.collageFrames[idx]) {
+          img.src = state.collageFrames[idx];
+          img.classList.remove("hidden");
+          span.classList.add("hidden");
+        } else {
+          img.classList.add("hidden");
+          span.classList.remove("hidden");
+        }
+
+        if (idx === activeSlot) {
+          el.classList.add("border-2", "border-amber-400");
+          el.classList.remove("border-slate-700", "border-sky-400");
+        } else {
+          el.classList.remove("border-2", "border-amber-400", "border-sky-400");
+          el.classList.add("border", "border-slate-700");
+        }
+      });
+
+      const slotNames = ["Atas Kiri (1/4)", "Atas Kanan (2/4)", "Bawah Kiri (3/4)", "Bawah Kanan (4/4)"];
+      $("captureBtnLabel").textContent = `AMBIL SLOT ${slotNames[activeSlot]} (JPG)`;
+    }
+
+    $("modeSingleBtn").addEventListener("click", () => setCaptureMode("single"));
+    $("modeCollageBtn").addEventListener("click", () => setCaptureMode("collage"));
+
+    $("resetCollageBtn").addEventListener("click", () => {
+      state.collageFrames = [null, null, null, null];
+      state.targetCollageSlot = null;
+      updateCollageSlotsUI();
+      showToast("Semua slot collage 2×2 direset.");
+    });
+
+    document.querySelectorAll(".collage-slot").forEach((el) => {
+      el.addEventListener("click", () => {
+        const idx = Number(el.dataset.slot);
+        if (state.collageFrames[idx]) {
+          state.collageFrames[idx] = null;
+          state.targetCollageSlot = idx;
+          updateCollageSlotsUI();
+          showToast(`Slot ${idx + 1} dikosongkan — silakan jepret ulang.`);
+        } else {
+          state.targetCollageSlot = idx;
+          updateCollageSlotsUI();
+        }
+      });
+    });
+
+    // =========================================================================
+    // WAKTU & TANGGAL
     // =========================================================================
     function formatDateInput(d) {
       const pad = (n) => String(n).padStart(2, "0");
@@ -1128,7 +1268,7 @@
     });
 
     // =========================================================================
-    // GPS & NAMA JALAN (PRESISI + CACHE OFFLINE)
+    // GPS & NAMA JALAN
     // =========================================================================
     function requestGPS() {
       if (!("geolocation" in navigator)) {
@@ -1327,7 +1467,7 @@
     });
 
     // =========================================================================
-    // KAMERA UTAMA (ON / OFF / GANTI KAMERA)
+    // KAMERA UTAMA
     // =========================================================================
     async function startCamera(silent = false) {
       stopCamera();
@@ -1391,7 +1531,7 @@
     });
 
     // =========================================================================
-    // SCANNER BARCODE & KODE QR (JENDELA ATAS)
+    // SCANNER BARCODE & KODE QR
     // =========================================================================
     $("openScanBtn").addEventListener("click", async () => {
       $("scannerSection").classList.remove("hidden");
@@ -1667,28 +1807,39 @@
     });
 
     // =========================================================================
-    // PENGAMBILAN FOTO + RENDER WATERMARK PRESISI + EKSPOR JPG
+    // PENGAMBILAN FOTO (SINGLE & COLLAGE 2x2) + WATERMARK + EKSPOR JPG
     // =========================================================================
-    $("captureBtn").addEventListener("click", () => {
-      const video = $("mainCameraVideo");
-      if (!state.cameraOn || !video.videoWidth || !video.videoHeight) {
-        showToast("Aktifkan kamera terlebih dahulu sebelum mengambil foto.");
-        return;
-      }
-
+    function grabFilteredVideoDataUrl(video) {
       const vw = video.videoWidth;
       const vh = video.videoHeight;
-      const canvas = $("captureCanvas");
-      canvas.width = vw;
-      canvas.height = vh;
-      const ctx = canvas.getContext("2d");
+      const tempCanvas = document.createElement("canvas");
+      tempCanvas.width = vw;
+      tempCanvas.height = vh;
+      const tctx = tempCanvas.getContext("2d");
+      tctx.save();
+      tctx.filter = `brightness(${state.visual.brightness}%) contrast(${state.visual.sharpness}%)`;
+      tctx.drawImage(video, 0, 0, vw, vh);
+      tctx.restore();
+      return { dataUrl: tempCanvas.toDataURL("image/jpeg", 0.92), vw, vh };
+    }
 
-      ctx.save();
-      ctx.filter = `brightness(${state.visual.brightness}%) contrast(${state.visual.sharpness}%)`;
-      ctx.drawImage(video, 0, 0, vw, vh);
-      ctx.restore();
+    function drawCoverImage(ctx, img, dx, dy, dw, dh) {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      const ir = iw / ih;
+      const dr = dw / dh;
+      let sx = 0, sy = 0, sw = iw, sh = ih;
+      if (ir > dr) {
+        sw = ih * dr;
+        sx = (iw - sw) / 2;
+      } else {
+        sh = iw / dr;
+        sy = (ih - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+    }
 
-      const d = getWatermarkData();
+    function drawWatermarkOntoCanvas(ctx, vw, vh, d) {
       const pad = Math.round(Math.min(vw, vh) * 0.03);
 
       function drawOutlinedText(text, x, y, fontStr, color, align = "left", baseline = "alphabetic") {
@@ -1795,13 +1946,15 @@
 
       const timeFont = `900 ${Math.round(vw * 0.056)}px system-ui, sans-serif`;
       drawOutlinedText(d.timeStr, pad, leftBottomY, timeFont, "#fcd34d", "left", "bottom");
+    }
 
+    function finalizeCapturedCanvas(canvas, d, prefix = "CS77") {
       canvas.toBlob(
         async (blob) => {
           if (!blob) return;
           const cleanTime = d.timeStr.replace(/:/g, "-");
           const cleanDate = d.dateStr.replace(/\//g, "-");
-          const filename = `CS77_${cleanDate}_${cleanTime}.jpg`;
+          const filename = `${prefix}_${cleanDate}_${cleanTime}.jpg`;
 
           state.lastBlob = blob;
           state.lastWatermarkData = d;
@@ -1820,6 +1973,91 @@
         "image/jpeg",
         0.92
       );
+    }
+
+    async function renderCollage2x2(framesDataUrls, d) {
+      const cw = 1600;
+      const ch = 1200;
+      const gap = 12;
+      const cellW = Math.floor((cw - gap * 3) / 2);
+      const cellH = Math.floor((ch - gap * 3) / 2);
+
+      const canvas = $("captureCanvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(0, 0, cw, ch);
+
+      const coords = [
+        { x: gap, y: gap },                       // Baris atas kiri (1)
+        { x: gap * 2 + cellW, y: gap },              // Baris atas kanan (2)
+        { x: gap, y: gap * 2 + cellH },              // Baris bawah kiri (3)
+        { x: gap * 2 + cellW, y: gap * 2 + cellH } // Baris bawah kanan (4)
+      ];
+
+      const loadedImgs = await Promise.all(
+        framesDataUrls.map(
+          (src) =>
+            new Promise((resolve) => {
+              const img = new Image();
+              img.onload = () => resolve(img);
+              img.src = src;
+            })
+        )
+      );
+
+      loadedImgs.forEach((img, i) => {
+        const pos = coords[i];
+        drawCoverImage(ctx, img, pos.x, pos.y, cellW, cellH);
+      });
+
+      drawWatermarkOntoCanvas(ctx, cw, ch, d);
+      finalizeCapturedCanvas(canvas, d, "CS77_Collage4");
+    }
+
+    $("captureBtn").addEventListener("click", async () => {
+      const video = $("mainCameraVideo");
+      if (!state.cameraOn || !video.videoWidth || !video.videoHeight) {
+        showToast("Aktifkan kamera terlebih dahulu sebelum mengambil foto.");
+        return;
+      }
+
+      const d = getWatermarkData();
+
+      if (state.captureMode === "single") {
+        const { dataUrl, vw, vh } = grabFilteredVideoDataUrl(video);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = $("captureCanvas");
+          canvas.width = vw;
+          canvas.height = vh;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, vw, vh);
+          drawWatermarkOntoCanvas(ctx, vw, vh, d);
+          finalizeCapturedCanvas(canvas, d, "CS77");
+        };
+        img.src = dataUrl;
+        return;
+      }
+
+      // Mode Collage 4 Foto (2x2)
+      const slotIdx = getNextEmptyCollageSlot();
+      const { dataUrl } = grabFilteredVideoDataUrl(video);
+      state.collageFrames[slotIdx] = dataUrl;
+      state.targetCollageSlot = null;
+      updateCollageSlotsUI();
+
+      const filledCount = state.collageFrames.filter(Boolean).length;
+      if (filledCount < 4) {
+        showToast(`Foto slot ${slotIdx + 1}/4 tersimpan. Lanjut ambil foto berikutnya.`);
+        return;
+      }
+
+      await renderCollage2x2(state.collageFrames, d);
+      state.collageFrames = [null, null, null, null];
+      state.targetCollageSlot = null;
+      updateCollageSlotsUI();
     });
 
     function roundRect(ctx, x, y, w, h, r) {
