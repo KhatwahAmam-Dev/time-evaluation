@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Timestamp Universal CS77</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    :root {
+      --brightness: 100%;
+      --contrast: 100%;
+    }
+    body {
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+    .camera-filter {
+      filter: brightness(var(--brightness)) contrast(var(--contrast));
+    }
+    .watermark-shadow {
+      text-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.95),
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col select-none">
+
+  <!-- ==================== 1. MODAL LOGIN ==================== -->
+  <div id="loginScreen" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between gap-3 mb-6">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-sky-400 font-black text-lg tracking-tight">
+            CS77
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-white">Timestamp Universal CS77</h1>
+            <p class="text-xs text-slate-400">Login sesuai data <span class="text-sky-300 font-semibold">master_user</span></p>
+          </div>
+        </div>
+        <button
+          id="syncUsersLoginBtn"
+          type="button"
+          title="Perbarui data user dari Google Sheet"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 flex items-center gap-1.5"
+        >
+          <i id="syncUserIcon" class="fa-solid fa-rotate"></i>
+          <span>Sync User</span>
+        </button>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Kode User (kd_user)</label>
+          <input
+            id="loginCode"
+            type="text"
+            required
+            autocomplete="username"
+            placeholder="Masukkan kode user..."
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-base font-medium focus:outline-none focus:border-sky-400"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Password (pass)</label>
+          <div class="relative">
+            <input
+              id="loginPassword"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="Masukkan password..."
+              class="w-full px-4 py-3 pr-12 rounded-xl bg-slate-950 border border-slate-700 text-white text-base font-medium focus:outline-none focus:border-sky-400"
+            />
+            <button
+              type="button"
+              id="togglePasswordBtn"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-2"
+              aria-label="Tampilkan password"
+            >
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <p id="loginError" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2.5"></p>
+
+        <button
+          type="submit"
+          class="w-full py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-extrabold text-base tracking-wide transition flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
+        >
+          <i class="fa-solid fa-right-to-bracket"></i>
+          MASUK APLIKASI
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+        <span id="userCacheInfo">Memuat daftar user...</span>
+        <span id="loginNetBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          Memeriksa jaringan...
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. APLIKASI UTAMA ==================== -->
+  <div id="mainApp" class="hidden flex-1 flex flex-col max-w-2xl w-full mx-auto pb-8">
+
+    <!-- Header Atas -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800 px-3 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-sky-500 text-slate-950 font-black text-sm flex items-center justify-center shrink-0 shadow">
+          CS77
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-sm text-white truncate">Timestamp Universal</span>
+            <span id="netStatusPill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              ONLINE
+            </span>
+          </div>
+          <div class="text-[11px] text-slate-400 truncate flex items-center gap-1.5">
+            <span><strong id="activeUserLabel" class="text-sky-300">-</strong></span>
+            <span>•</span>
+            <span id="masterCountLabel">0 SKU</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          id="syncAllBtn"
+          type="button"
+          title="Sinkronkan Data Master Produk & User dari Google Sheet"
+          class="h-10 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition"
+        >
+          <i id="syncIcon" class="fa-solid fa-rotate"></i>
+          <span class="hidden sm:inline">Sync</span>
+        </button>
+
+        <button
+          id="toggleCameraBtn"
+          type="button"
+          class="h-10 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition"
+        >
+          <i class="fa-solid fa-video"></i>
+          <span id="toggleCameraText">Kamera ON</span>
+        </button>
+
+        <button
+          id="openScanBtn"
+          type="button"
+          class="h-10 px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition"
+        >
+          <i class="fa-solid fa-barcode"></i>
+          <span>Scan</span>
+        </button>
+
+        <button
+          id="logoutBtn"
+          type="button"
+          title="Keluar"
+          class="w-10 h-10 rounded-xl bg-slate-900 hover:bg-rose-950 text-slate-400 hover:text-rose-300 border border-slate-800 flex items-center justify-center transition"
+        >
+          <i class="fa-solid fa-power-off"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Banner Antrean Upload Drive Tertunda (Muncul jika ada foto pending) -->
+    <div id="pendingQueueBar" class="hidden mx-3 mt-3 px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-between gap-2 text-xs">
+      <div class="text-amber-200 font-semibold">
+        <i class="fa-solid fa-cloud-arrow-up mr-1.5 text-amber-400"></i>
+        <span id="pendingQueueCount">0</span> foto menunggu upload ke Google Drive
+      </div>
+      <button
+        id="flushQueueBtn"
+        type="button"
+        class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shrink-0"
+      >
+        Kirim Ulang
+      </button>
+    </div>
+
+    <!-- ==================== 3. JENDELA SCANNER BARCODE & QR (DI ATAS) ==================== -->
+    <section id="scannerSection" class="hidden mx-3 mt-3 rounded-2xl bg-slate-900 border-2 border-amber-400/80 shadow-xl overflow-hidden">
+      <div class="px-4 py-2.5 bg-amber-400/15 border-b border-amber-400/30 flex items-center justify-between">
+        <div class="flex items-center gap-2 text-amber-300 font-bold text-xs uppercase tracking-wider">
+          <i class="fa-solid fa-qrcode text-sm"></i>
+          <span>Scanner Barcode & Kode QR (Area Atas)</span>
+        </div>
+        <button
+          id="closeScannerBtn"
+          type="button"
+          class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1"
+        >
+          <i class="fa-solid fa-xmark"></i> Tutup
+        </button>
+      </div>
+
+      <div class="p-3 space-y-3">
+        <div class="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-black border border-slate-700">
+          <video id="scannerVideo" class="w-full h-full object-cover" playsinline muted></video>
+          <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div class="w-60 h-28 border-2 border-amber-400 rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] relative">
+              <div class="absolute inset-x-2 top-1/2 h-0.5 bg-rose-500/80"></div>
+            </div>
+          </div>
+          <div id="scannerStatusBadge" class="absolute bottom-2 left-2 right-2 text-center text-[11px] font-semibold bg-slate-950/80 text-amber-200 py-1 px-2 rounded-lg">
+            Arahkan kamera ke Barcode produk atau Kode QR...
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <input
+            id="manualCodeInput"
+            type="text"
+            placeholder="Ketik manual Barcode / PLU / teks QR lalu tekan Cari..."
+            class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400"
+          />
+          <button
+            id="manualLookupBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shrink-0"
+          >
+            Cari
+          </button>
+        </div>
+
+        <div id="productResultBox" class="hidden rounded-xl bg-slate-950 border border-sky-500/40 p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Informasi Produk</span>
+            <button
+              id="closeProductResultBtn"
+              type="button"
+              class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white"
+            >
+              Tutup
+            </button>
+          </div>
+          <div class="text-sm font-bold text-white" id="resProductName">-</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-900 rounded-lg p-2 border border-slate-800">
+              <div class="text-[10px] text-slate-400">PLU</div>
+              <div id="resProductPlu" class="font-mono font-bold text-emerald-300">-</div>
+            </div>
+            <div class="bg-slate-900 rounded-lg p-2 border border-slate-800">
+              <div class="text-[10px] text-slate-400">BARCODE</div>
+              <div id="resProductBarcode" class="font-mono font-bold text-amber-300">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="qrResultBox" class="hidden rounded-xl bg-slate-950 border border-emerald-500/40 p-3.5 space-y-2.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Hasil Kode QR</div>
+          <div id="resQrContent" class="text-xs font-mono text-white break-all bg-slate-900 p-2.5 rounded-lg border border-slate-800"></div>
+          <div id="qrLinkPrompt" class="hidden flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span class="text-xs font-semibold text-amber-300">Terdeteksi link URL. Copy Link?</span>
+            <div class="flex gap-2">
+              <button
+                id="copyQrLinkBtn"
+                type="button"
+                class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+              >
+                <i class="fa-regular fa-copy"></i> Copy Link
+              </button>
+              <button
+                id="closeQrBtn"
+                type="button"
+                class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+          <div id="qrTextOnlyAction" class="hidden flex justify-end">
+            <button
+              id="closeQrTextBtn"
+              type="button"
+              class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. JENDELA KAMERA LUAS + OVERLAY WATERMARK ==================== -->
+    <section class="mx-3 mt-3">
+      <div class="relative w-full aspect-[3/4] sm:aspect-[4/3] rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl">
+        <video
+          id="mainCameraVideo"
+          class="w-full h-full object-cover camera-filter"
+          playsinline
+          autoplay
+          muted
+        ></video>
+
+        <canvas id="captureCanvas" class="hidden"></canvas>
+
+        <div id="cameraOffOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 text-slate-400 p-6 text-center">
+          <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-3 text-2xl text-slate-500">
+            <i class="fa-solid fa-video-slash"></i>
+          </div>
+          <p class="font-bold text-slate-200 text-sm">Kamera Sedang Nonaktif</p>
+          <p class="text-xs text-slate-400 mt-1 max-w-xs">Tekan tombol <strong>Kamera ON</strong> di bagian atas untuk mengaktifkan jendela foto.</p>
+        </div>
+
+        <!-- WATERMARK OVERLAY REAL-TIME -->
+        <div id="watermarkOverlay" class="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 sm:p-4">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div id="wmTopLeftGroup" class="flex flex-col gap-1 max-w-[75%]">
+              <div id="wmKegiatanBox" class="hidden bg-sky-500/90 text-slate-950 font-extrabold text-xs sm:text-sm px-2.5 py-1 rounded-lg shadow">
+                <span id="wmKegiatanText"></span>
+              </div>
+              <div id="wmStatusBox" class="hidden bg-slate-950/80 border border-amber-400/60 text-amber-300 font-bold text-[11px] sm:text-xs px-2.5 py-0.5 rounded-lg w-fit">
+                Status: <span id="wmStatusText"></span>
+              </div>
+            </div>
+            <div id="wmTimeModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-950/75 text-slate-200 border border-white/15">
+              AUTO
+            </div>
+          </div>
+
+          <div class="w-full space-y-1.5">
+            <div class="flex items-end justify-between gap-2">
+              <div class="flex flex-col items-start min-w-0">
+                <div id="wmTimeDisplay" class="watermark-shadow tabular-nums font-black text-amber-300 text-2xl sm:text-3xl leading-none tracking-tight">
+                  --:--:--
+                </div>
+                <div id="wmDateDisplay" class="watermark-shadow tabular-nums font-bold text-white text-sm sm:text-base mt-0.5 leading-tight">
+                  ----/--/--
+                </div>
+
+                <div class="mt-1 flex flex-col items-start text-[11px] sm:text-xs font-bold text-white watermark-shadow leading-snug">
+                  <div id="wmDocLine" class="hidden">No. Doc: <span id="wmDocVal" class="text-sky-300"></span></div>
+                  <div id="wmNopolLine" class="hidden">Nopol: <span id="wmNopolVal" class="text-emerald-300"></span></div>
+                  <div id="wmQtyLine" class="hidden">Qty: <span id="wmQtyVal" class="text-amber-200"></span></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col items-end text-right shrink-0 text-xs sm:text-sm font-bold text-white watermark-shadow leading-snug">
+                <div id="wmHpLine" class="hidden text-sky-200 text-[11px] sm:text-xs mb-0.5">
+                  HP: <span id="wmHpVal"></span>
+                </div>
+                <div class="bg-slate-950/75 border border-white/15 px-2.5 py-1 rounded-lg text-white">
+                  <i class="fa-solid fa-user-check text-sky-400 mr-1 text-[11px]"></i>
+                  <span id="wmUserVal">-</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="w-full bg-slate-950/85 border border-white/15 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <i class="fa-solid fa-location-dot text-rose-400 text-xs shrink-0"></i>
+                <span id="wmLocationVal" class="text-[11px] sm:text-xs font-bold text-white truncate">
+                  Mencari titik koordinat GPS...
+                </span>
+              </div>
+              <span id="wmGpsAccuracy" class="text-[10px] font-mono text-emerald-300 shrink-0">--m</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-3 flex items-center gap-2.5">
+        <button
+          id="captureBtn"
+          type="button"
+          class="flex-1 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2.5 transition"
+        >
+          <i class="fa-solid fa-camera text-lg"></i>
+          AMBIL FOTO & WATERMARK (JPG)
+        </button>
+
+        <button
+          id="switchCamBtn"
+          type="button"
+          title="Ganti Kamera Depan/Belakang"
+          class="w-14 h-14 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-700 flex items-center justify-center text-lg transition"
+        >
+          <i class="fa-solid fa-camera-rotate"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 5. KONTROL KETAJAMAN & KECERAHAN ==================== -->
+    <section class="mx-3 mt-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-sky-400"></i>
+          Pengaturan Kecerahan & Ketajaman
+        </h2>
+        <button id="resetVisualBtn" type="button" class="text-xs font-semibold text-sky-400 hover:underline">
+          Reset Default
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400"><i class="fa-regular fa-sun mr-1 text-amber-300"></i>Kecerahan</span>
+            <span id="brightnessVal" class="font-mono font-bold text-white">100%</span>
+          </div>
+          <input id="brightnessSlider" type="range" min="50" max="150" value="100" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400"><i class="fa-solid fa-wand-magic-sparkles mr-1 text-sky-300"></i>Ketajaman / Kontras</span>
+            <span id="sharpnessVal" class="font-mono font-bold text-white">100%</span>
+          </div>
+          <input id="sharpnessSlider" type="range" min="60" max="160" value="100" class="w-full" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. FORM DATA WATERMARK ==================== -->
+    <section class="mx-3 mt-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-emerald-400"></i>
+          Form Informasi Watermark
+        </h2>
+        <button id="clearFormBtn" type="button" class="text-xs font-semibold text-rose-400 hover:underline">
+          Kosongkan Form
+        </button>
+      </div>
+
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-amber-300">
+            <i class="fa-regular fa-clock mr-1"></i> Waktu & Tanggal (Prioritas - Bisa Diedit Manual)
+          </label>
+          <button
+            id="syncLiveTimeBtn"
+            type="button"
+            class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25"
+          >
+            Ikuti Jam Real-Time
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input
+            id="inputDate"
+            type="date"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-semibold text-white focus:outline-none focus:border-amber-400"
+          />
+          <input
+            id="inputTime"
+            type="time"
+            step="1"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-semibold text-white tabular-nums focus:outline-none focus:border-amber-400"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Nama Kegiatan</label>
+          <input id="inputKegiatan" type="text" placeholder="Contoh: Bongkar Muat / Stock Opname" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Status (Ketik Manual)</label>
+          <input id="inputStatus" type="text" placeholder="Contoh: Aman / Rusak / Sesuai" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">No. Doc</label>
+          <input id="inputDoc" type="text" placeholder="Contoh: LPB-2026-001" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Nopol Kendaraan</label>
+          <input id="inputNopol" type="text" placeholder="Contoh: AD 1234 XY" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white uppercase focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">No. HP</label>
+          <input id="inputHp" type="tel" placeholder="Contoh: 081234567890" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Qty</label>
+          <input id="inputQty" type="text" placeholder="Contoh: 24 Dus / 15 Pcs" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs font-medium text-slate-400">Lokasi / Nama Jalan (GPS Otomatis)</label>
+          <button id="refreshGpsBtn" type="button" class="text-xs font-semibold text-emerald-400 hover:underline">
+            <i class="fa-solid fa-location-crosshairs mr-1"></i>Perbarui GPS
+          </button>
+        </div>
+        <input id="inputLocationOverride" type="text" placeholder="Otomatis terisi dari GPS (bisa dikoreksi manual jika perlu)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+      </div>
+    </section>
+
+    <!-- ==================== 7. HASIL TANGKAPAN & UNDUH JPG ==================== -->
+    <section id="previewSection" class="hidden mx-3 mt-3 bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-check"></i>
+            Hasil Foto Ber-Watermark
+          </h2>
+          <span id="driveUploadStatusTag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            Menunggu...
+          </span>
+        </div>
+        <button id="discardPreviewBtn" type="button" class="text-xs font-semibold text-slate-400 hover:text-white">
+          Tutup
+        </button>
+      </div>
+
+      <img id="capturedImagePreview" alt="Hasil foto watermark" class="w-full rounded-xl border border-slate-700 shadow-lg" />
+
+      <div class="flex flex-wrap gap-2">
+        <a
+          id="downloadJpgBtn"
+          download="CS77_Timestamp.jpg"
+          class="flex-1 min-w-[140px] py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 transition"
+        >
+          <i class="fa-solid fa-download"></i>
+          UNDUH JPG
+        </a>
+        <button
+          id="retryUploadBtn"
+          type="button"
+          class="px-3.5 py-3.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-bold text-sm border border-sky-500/30 flex items-center justify-center gap-1.5 transition"
+        >
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+          Upload Drive
+        </button>
+        <button
+          id="shareJpgBtn"
+          type="button"
+          class="px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700 flex items-center justify-center gap-1.5 transition"
+        >
+          <i class="fa-solid fa-share-nodes"></i>
+          Bagikan
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold border border-slate-600 shadow-2xl"></div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI PERMANEN GOOGLE SHEET & GOOGLE APPS SCRIPT
+    // =========================================================================
+    const MASTER_PRODUCT_SHEET_ID = "1_PhPXVpXWE-M1WXcHkoAn_3Ipsksqjg4bTuxxIv1t-4";
+    const MASTER_PRODUCT_CSV_URL = `https://docs.google.com/spreadsheets/d/${MASTER_PRODUCT_SHEET_ID}/export?format=csv&gid=0`;
+
+    const MASTER_USER_SHEET_ID = "1Xc3w285-yP1iGnU5Q8gDnaQresqyg98YfNPMM8qwx5M";
+    const MASTER_USER_CSV_URL = `https://docs.google.com/spreadsheets/d/${MASTER_USER_SHEET_ID}/export?format=csv&gid=0`;
+
+    // Ganti dengan URL Web App Google Apps Script Anda
+    const GAS_UPLOAD_URL = "MASUKKAN_WEB_APP_URL_GAS_ANDA";
+    const GAS_SECRET_TOKEN = "";
+
+    const FALLBACK_PRODUCTS = [
+      { plu: "10110222", barcode: "8997013630015", descp: "PSM GULA PREMIUM 1KG_1C20P" },
+      { plu: "10110110", barcode: "8993496110587", descp: "BERAS PREMIUM SOVIA 5KG" },
+      { plu: "10120110", barcode: "8998225800043", descp: "FORTUNE POUCH 2 LTR_1C6P" },
+      { plu: "10120134", barcode: "8993379500221", descp: "SUNCO REFILL 1 LTR_1C12P" }
+    ];
+
+    const FALLBACK_USERS = [
+      { kd_user: "769", nm_user: "DANIEIL GHIFARI P.U", pass: "769", sec_level: "9", kd_store: "AM024" },
+      { kd_user: "810", nm_user: "JAJANG LESMANA", pass: "810", sec_level: "9", kd_store: "AM024" },
+      { kd_user: "813", nm_user: "SELVI SEPTIANI PUTRI", pass: "813", sec_level: "9", kd_store: "AM024" },
+      { kd_user: "579", nm_user: "DINDA AULIA NABILLAH", pass: "020505", sec_level: "99", kd_store: "AM024" },
+      { kd_user: "581", nm_user: "ADRIEL PRANESA", pass: "1212", sec_level: "99", kd_store: "AM024" },
+      { kd_user: "418", nm_user: "YUDI DWIRANTO", pass: "418", sec_level: "99", kd_store: "AM024" }
+    ];
+
+    // =========================================================================
+    // STATE APLIKASI
+    // =========================================================================
+    const state = {
+      user: null,
+      users: [],
+      products: [],
+      cameraOn: false,
+      facingMode: "environment",
+      stream: null,
+      scannerActive: false,
+      codeReader: null,
+      scanControls: null,
+      manualTimeMode: false,
+      gps: {
+        lat: null,
+        lng: null,
+        accuracy: null,
+        street: "Mencari titik koordinat GPS...",
+        isManualLocation: false
+      },
+      visual: {
+        brightness: 100,
+        sharpness: 100
+      },
+      lastBlob: null,
+      lastWatermarkData: null,
+      lastFilename: "CS77_Timestamp.jpg"
+    };
+
+    // =========================================================================
+    // INDEXEDDB HELPER (MASTER DATA, USER, & ANTREAN UPLOAD GAS)
+    // =========================================================================
+    const DB_NAME = "TimestampUniversalCS77_DB";
+    const DB_VERSION = 3;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("products")) {
+            db.createObjectStore("products", { keyPath: "barcode" });
+          }
+          if (!db.objectStoreNames.contains("users")) {
+            db.createObjectStore("users", { keyPath: "kd_user" });
+          }
+          if (!db.objectStoreNames.contains("uploadQueue")) {
+            db.createObjectStore("uploadQueue", { keyPath: "id", autoIncrement: true });
+          }
+          if (!db.objectStoreNames.contains("meta")) {
+            db.createObjectStore("meta", { keyPath: "key" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveProductsToDB(list) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(["products", "meta"], "readwrite");
+        const store = tx.objectStore("products");
+        store.clear();
+        for (const item of list) {
+          if (item.barcode || item.plu) {
+            store.put({
+              barcode: String(item.barcode || "").trim(),
+              plu: String(item.plu || "").trim(),
+              descp: String(item.descp || "").trim()
+            });
+          }
+        }
+        tx.objectStore("meta").put({ key: "lastProductSync", value: new Date().toISOString(), count: list.length });
+        tx.oncomplete = () => resolve(list.length);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadProductsFromDB() {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction("products", "readonly");
+        const req = tx.objectStore("products").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    async function saveUsersToDB(list) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(["users", "meta"], "readwrite");
+        const store = tx.objectStore("users");
+        store.clear();
+        for (const u of list) {
+          if (u.kd_user) {
+            store.put({
+              kd_user: String(u.kd_user).trim(),
+              nm_user: String(u.nm_user || "").trim(),
+              pass: String(u.pass || "").trim(),
+              sec_level: String(u.sec_level || "").trim(),
+              kd_store: String(u.kd_store || "").trim()
+            });
+          }
+        }
+        tx.objectStore("meta").put({ key: "lastUserSync", value: new Date().toISOString(), count: list.length });
+        tx.oncomplete = () => resolve(list.length);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadUsersFromDB() {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction("users", "readonly");
+        const req = tx.objectStore("users").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    async function enqueueUploadPayload(payload) {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction("uploadQueue", "readwrite");
+        tx.objectStore("uploadQueue").add({ ...payload, createdAt: Date.now() });
+        tx.oncomplete = async () => {
+          await updatePendingQueueUI();
+          resolve(true);
+        };
+        tx.onerror = () => resolve(false);
+      });
+    }
+
+    async function getQueuedUploads() {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction("uploadQueue", "readonly");
+        const req = tx.objectStore("uploadQueue").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    async function removeQueuedUpload(id) {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction("uploadQueue", "readwrite");
+        tx.objectStore("uploadQueue").delete(id);
+        tx.oncomplete = async () => {
+          await updatePendingQueueUI();
+          resolve(true);
+        };
+        tx.onerror = () => resolve(false);
+      });
+    }
+
+    async function updatePendingQueueUI() {
+      const items = await getQueuedUploads();
+      const bar = $("pendingQueueBar");
+      if (!bar) return;
+      if (items.length > 0) {
+        $("pendingQueueCount").textContent = String(items.length);
+        bar.classList.remove("hidden");
+      } else {
+        bar.classList.add("hidden");
+      }
+    }
+
+    async function setMeta(key, value) {
+      const db = await openDB();
+      const tx = db.transaction("meta", "readwrite");
+      tx.objectStore("meta").put({ key, value });
+    }
+
+    async function getMeta(key) {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction("meta", "readonly");
+        const req = tx.objectStore("meta").get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    // =========================================================================
+    // UTILITAS UI & CSV PARSER
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, duration = 2600) {
+      const box = $("toastBox");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => box.classList.add("hidden"), duration);
+    }
+
+    function updateNetworkUI() {
+      const online = navigator.onLine;
+      const pill = $("netStatusPill");
+      const loginBadge = $("loginNetBadge");
+      if (online) {
+        pill.textContent = "ONLINE";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+        loginBadge.textContent = "Jaringan Online";
+        loginBadge.className = "px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      } else {
+        pill.textContent = "OFFLINE";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        loginBadge.textContent = "Mode Offline Aktif";
+        loginBadge.className = "px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30";
+      }
+    }
+
+    function parseCSVLine(line) {
+      const result = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          result.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    function parseMasterProductCSV(csvText) {
+      const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length < 2) return [];
+      const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+      const idxPlu = headers.indexOf("plu");
+      const idxBarcode = headers.indexOf("barcode");
+      const idxDescp = headers.indexOf("descp") !== -1 ? headers.indexOf("descp") : headers.indexOf("s_descp");
+
+      const items = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseCSVLine(lines[i]);
+        const barcode = idxBarcode >= 0 ? (cols[idxBarcode] || "").trim() : "";
+        const plu = idxPlu >= 0 ? (cols[idxPlu] || "").trim() : "";
+        const descp = idxDescp >= 0 ? (cols[idxDescp] || "").trim() : "";
+        if (barcode || plu) {
+          items.push({ barcode, plu, descp });
+        }
+      }
+      return items;
+    }
+
+    function parseMasterUserCSV(csvText) {
+      const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length < 2) return [];
+      const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+      const idxKd = headers.indexOf("kd_user");
+      const idxNm = headers.indexOf("nm_user");
+      const idxPass = headers.indexOf("pass");
+      const idxSec = headers.indexOf("sec_level");
+      const idxStore = headers.indexOf("kd_store");
+
+      const users = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseCSVLine(lines[i]);
+        const kd_user = idxKd >= 0 ? (cols[idxKd] || "").trim() : "";
+        const nm_user = idxNm >= 0 ? (cols[idxNm] || "").trim() : "";
+        const pass = idxPass >= 0 ? (cols[idxPass] || "").trim() : "";
+        const sec_level = idxSec >= 0 ? (cols[idxSec] || "").trim() : "";
+        const kd_store = idxStore >= 0 ? (cols[idxStore] || "").trim() : "";
+        if (kd_user && pass) {
+          users.push({ kd_user, nm_user, pass, sec_level, kd_store });
+        }
+      }
+      return users;
+    }
+
+    // =========================================================================
+    // SINKRONISASI MASTER USER & MASTER PRODUK
+    // =========================================================================
+    async function syncUsersSheet(silent = false) {
+      if (!navigator.onLine) {
+        if (!silent) showToast("Sedang offline — memakai daftar user tersimpan lokal.");
+        return;
+      }
+      const icon = $("syncUserIcon");
+      if (icon) icon.classList.add("fa-spin");
+      try {
+        const res = await fetch(MASTER_USER_CSV_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const csvText = await res.text();
+        if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
+          throw new Error("Akses Sheet master_user privat/HTML");
+        }
+        const parsed = parseMasterUserCSV(csvText);
+        if (parsed.length > 0) {
+          state.users = parsed;
+          await saveUsersToDB(parsed);
+          $("userCacheInfo").textContent = `${parsed.length} user tersinkron`;
+          if (!silent) showToast(`Berhasil sinkron ${parsed.length} data user.`);
+        }
+      } catch (_) {
+        if (!silent) showToast("Sinkron user tertunda — memakai cache user lokal.");
+      } finally {
+        if (icon) icon.classList.remove("fa-spin");
+      }
+    }
+
+    async function syncMasterProductSheet(silent = false) {
+      if (!navigator.onLine) {
+        if (!silent) showToast("Sedang offline — menggunakan data master lokal.");
+        return;
+      }
+      const icon = $("syncIcon");
+      if (icon) icon.classList.add("fa-spin");
+      try {
+        const res = await fetch(MASTER_PRODUCT_CSV_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const csvText = await res.text();
+        if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
+          throw new Error("Akses Sheet master data privat/HTML");
+        }
+        const parsed = parseMasterProductCSV(csvText);
+        if (parsed.length > 0) {
+          state.products = parsed;
+          await saveProductsToDB(parsed);
+          updateMasterCountUI();
+          if (!silent) showToast(`Berhasil sinkron ${parsed.length.toLocaleString("id-ID")} produk.`);
+        }
+      } catch (_) {
+        if (!silent) showToast("Sinkron produk tertunda — memakai data tersimpan lokal.");
+      } finally {
+        if (icon) icon.classList.remove("fa-spin");
+      }
+    }
+
+    function updateMasterCountUI() {
+      $("masterCountLabel").textContent = `${state.products.length.toLocaleString("id-ID")} SKU`;
+    }
+
+    $("syncUsersLoginBtn").addEventListener("click", () => syncUsersSheet(false));
+
+    $("syncAllBtn").addEventListener("click", async () => {
+      await Promise.all([syncUsersSheet(true), syncMasterProductSheet(false)]);
+      flushUploadQueue(false);
+    });
+
+    window.addEventListener("online", () => {
+      updateNetworkUI();
+      syncUsersSheet(true);
+      syncMasterProductSheet(true);
+      flushUploadQueue(true);
+      if (state.gps.lat && state.gps.lng && !state.gps.isManualLocation) {
+        reverseGeocode(state.gps.lat, state.gps.lng);
+      }
+    });
+    window.addEventListener("offline", updateNetworkUI);
+
+    // =========================================================================
+    // AUTENTIKASI KODE USER & PASSWORD (DARI master_user)
+    // =========================================================================
+    async function initAuth() {
+      updateNetworkUI();
+      const cachedUsers = await loadUsersFromDB();
+      if (cachedUsers.length > 0) {
+        state.users = cachedUsers;
+      } else {
+        state.users = FALLBACK_USERS;
+        await saveUsersToDB(FALLBACK_USERS);
+      }
+      $("userCacheInfo").textContent = `${state.users.length} user siap (offline-ready)`;
+
+      if (navigator.onLine) {
+        syncUsersSheet(true);
+      }
+
+      const savedSession = localStorage.getItem("cs77_session_user");
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession);
+          if (parsed && parsed.kd_user && parsed.nm_user) {
+            enterApp(parsed);
+            return;
+          }
+        } catch (_) {}
+      }
+      $("loginScreen").classList.remove("hidden");
+    }
+
+    $("togglePasswordBtn").addEventListener("click", () => {
+      const inp = $("loginPassword");
+      const icon = $("togglePasswordBtn").querySelector("i");
+      if (inp.type === "password") {
+        inp.type = "text";
+        icon.className = "fa-regular fa-eye-slash";
+      } else {
+        inp.type = "password";
+        icon.className = "fa-regular fa-eye";
+      }
+    });
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = $("loginCode").value.trim().toLowerCase();
+      const pass = $("loginPassword").value.trim();
+      const errEl = $("loginError");
+      errEl.classList.add("hidden");
+
+      if (!code || !pass) {
+        errEl.textContent = "Kode User dan Password wajib diisi.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const users = state.users.length > 0 ? state.users : await loadUsersFromDB();
+      const matched = users.find(
+        (u) => String(u.kd_user).trim().toLowerCase() === code && String(u.pass).trim() === pass
+      );
+
+      if (!matched) {
+        errEl.textContent = "Kode User atau Password tidak terdaftar di master_user.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      localStorage.setItem("cs77_session_user", JSON.stringify(matched));
+      enterApp(matched);
+    });
+
+    async function enterApp(userObj) {
+      state.user = userObj;
+      $("loginScreen").classList.add("hidden");
+      $("mainApp").classList.remove("hidden");
+
+      const storeBadge = userObj.kd_store ? ` • ${userObj.kd_store}` : "";
+      $("activeUserLabel").textContent = `${userObj.nm_user} (${userObj.kd_user}${storeBadge})`;
+
+      updateNetworkUI();
+      updatePendingQueueUI();
+      initClockAndForm();
+
+      const cachedProducts = await loadProductsFromDB();
+      if (cachedProducts.length > 0) {
+        state.products = cachedProducts;
+      } else {
+        state.products = FALLBACK_PRODUCTS;
+        await saveProductsToDB(FALLBACK_PRODUCTS);
+      }
+      updateMasterCountUI();
+      if (navigator.onLine) {
+        syncMasterProductSheet(true);
+        flushUploadQueue(true);
+      }
+
+      startCamera(true);
+      requestGPS();
+    }
+
+    $("logoutBtn").addEventListener("click", () => {
+      stopCamera();
+      stopScanner();
+      localStorage.removeItem("cs77_session_user");
+      state.user = null;
+      $("mainApp").classList.add("hidden");
+      $("loginScreen").classList.remove("hidden");
+      $("loginPassword").value = "";
+    });
+
+    // =========================================================================
+    // WAKTU & TANGGAL (PRIORITAS, BISA DIEDIT MANUAL)
+    // =========================================================================
+    function formatDateInput(d) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function formatTimeInput(d) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function formatDisplayDate(isoDateStr) {
+      if (!isoDateStr) return "----/--/--";
+      const parts = isoDateStr.split("-");
+      if (parts.length !== 3) return isoDateStr;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    let clockInterval = null;
+    function initClockAndForm() {
+      const now = new Date();
+      $("inputDate").value = formatDateInput(now);
+      $("inputTime").value = formatTimeInput(now);
+      syncWatermarkFromForm();
+
+      if (clockInterval) clearInterval(clockInterval);
+      clockInterval = setInterval(() => {
+        if (!state.manualTimeMode) {
+          const cur = new Date();
+          $("inputDate").value = formatDateInput(cur);
+          $("inputTime").value = formatTimeInput(cur);
+          syncWatermarkFromForm();
+        }
+      }, 1000);
+    }
+
+    $("inputDate").addEventListener("input", () => {
+      state.manualTimeMode = true;
+      syncWatermarkFromForm();
+    });
+
+    $("inputTime").addEventListener("input", () => {
+      state.manualTimeMode = true;
+      syncWatermarkFromForm();
+    });
+
+    $("syncLiveTimeBtn").addEventListener("click", () => {
+      state.manualTimeMode = false;
+      const cur = new Date();
+      $("inputDate").value = formatDateInput(cur);
+      $("inputTime").value = formatTimeInput(cur);
+      syncWatermarkFromForm();
+      showToast("Waktu kembali ke jam real-time.");
+    });
+
+    // =========================================================================
+    // GPS & NAMA JALAN (PRESISI + CACHE OFFLINE)
+    // =========================================================================
+    function requestGPS() {
+      if (!("geolocation" in navigator)) {
+        state.gps.street = "GPS tidak didukung perangkat ini";
+        syncWatermarkFromForm();
+        return;
+      }
+
+      $("wmLocationVal").textContent = "Mengunci koordinat GPS presisi...";
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const acc = Math.round(pos.coords.accuracy || 0);
+
+          state.gps.lat = lat;
+          state.gps.lng = lng;
+          state.gps.accuracy = acc;
+          $("wmGpsAccuracy").textContent = `±${acc}m`;
+
+          const cacheKey = `geo_${lat.toFixed(4)}_${lng.toFixed(4)}`;
+          const cachedAddr = await getMeta(cacheKey);
+
+          if (cachedAddr) {
+            state.gps.street = cachedAddr;
+            syncWatermarkFromForm();
+            return;
+          }
+
+          if (navigator.onLine) {
+            await reverseGeocode(lat, lng, cacheKey);
+          } else {
+            state.gps.street = `[Offline] Koordinat ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            syncWatermarkFromForm();
+          }
+        },
+        (err) => {
+          state.gps.street = `GPS belum aktif / izin ditolak (${err.message || "Error"})`;
+          $("wmGpsAccuracy").textContent = "N/A";
+          syncWatermarkFromForm();
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 0
+        }
+      );
+    }
+
+    async function reverseGeocode(lat, lng, cacheKey = null) {
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+        const res = await fetch(url, {
+          headers: { "Accept-Language": "id" }
+        });
+        if (!res.ok) throw new Error("Geocoding gagal");
+        const data = await res.json();
+        const addr = data.address || {};
+        const road = addr.road || addr.pedestrian || addr.footway || addr.neighbourhood || addr.suburb || data.display_name || "";
+        const village = addr.village || addr.suburb || addr.city_district || "";
+        const city = addr.city || addr.town || addr.county || "";
+
+        const formatted = [road, village, city]
+          .filter(Boolean)
+          .filter((v, i, arr) => arr.indexOf(v) === i)
+          .join(", ");
+
+        const finalStreet = formatted || `Koordinat ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        state.gps.street = finalStreet;
+        if (cacheKey) {
+          await setMeta(cacheKey, finalStreet);
+        }
+      } catch (_) {
+        state.gps.street = `Koordinat ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      }
+      syncWatermarkFromForm();
+    }
+
+    $("refreshGpsBtn").addEventListener("click", () => {
+      state.gps.isManualLocation = false;
+      $("inputLocationOverride").value = "";
+      requestGPS();
+      showToast("Memperbarui titik koordinat GPS...");
+    });
+
+    // =========================================================================
+    // SINKRONISASI FORM & WATERMARK OVERLAY
+    // =========================================================================
+    function getWatermarkData() {
+      const timeStr = $("inputTime").value || "--:--:--";
+      const dateStr = formatDisplayDate($("inputDate").value);
+      const kegiatan = $("inputKegiatan").value.trim();
+      const status = $("inputStatus").value.trim();
+      const docNo = $("inputDoc").value.trim();
+      const nopol = $("inputNopol").value.trim().toUpperCase();
+      const hp = $("inputHp").value.trim();
+      const qty = $("inputQty").value.trim();
+
+      const userName = state.user
+        ? `${state.user.nm_user} (${state.user.kd_user}${state.user.kd_store ? " - " + state.user.kd_store : ""})`
+        : "-";
+
+      const overrideLoc = $("inputLocationOverride").value.trim();
+      state.gps.isManualLocation = overrideLoc.length > 0;
+      const locationText = overrideLoc || state.gps.street || "Lokasi tidak tersedia";
+
+      return {
+        timeStr,
+        dateStr,
+        modeLabel: state.manualTimeMode ? "MANUAL" : "AUTO",
+        kegiatan,
+        status,
+        docNo,
+        nopol,
+        hp,
+        qty,
+        userName,
+        locationText,
+        accuracyText: state.gps.accuracy ? `±${state.gps.accuracy}m` : ""
+      };
+    }
+
+    function syncWatermarkFromForm() {
+      const d = getWatermarkData();
+
+      $("wmTimeDisplay").textContent = d.timeStr;
+      $("wmDateDisplay").textContent = d.dateStr;
+      $("wmTimeModeBadge").textContent = d.modeLabel;
+
+      toggleBox($("wmKegiatanBox"), $("wmKegiatanText"), d.kegiatan);
+      toggleBox($("wmStatusBox"), $("wmStatusText"), d.status);
+      toggleBox($("wmDocLine"), $("wmDocVal"), d.docNo);
+      toggleBox($("wmNopolLine"), $("wmNopolVal"), d.nopol);
+      toggleBox($("wmQtyLine"), $("wmQtyVal"), d.qty);
+      toggleBox($("wmHpLine"), $("wmHpVal"), d.hp);
+
+      $("wmUserVal").textContent = d.userName;
+      $("wmLocationVal").textContent = d.locationText;
+      if (d.accuracyText) {
+        $("wmGpsAccuracy").textContent = d.accuracyText;
+      }
+    }
+
+    function toggleBox(containerEl, valueEl, val) {
+      if (val) {
+        valueEl.textContent = val;
+        containerEl.classList.remove("hidden");
+      } else {
+        valueEl.textContent = "";
+        containerEl.classList.add("hidden");
+      }
+    }
+
+    ["inputKegiatan", "inputStatus", "inputDoc", "inputNopol", "inputHp", "inputQty", "inputLocationOverride"].forEach((id) => {
+      $(id).addEventListener("input", syncWatermarkFromForm);
+    });
+
+    $("clearFormBtn").addEventListener("click", () => {
+      ["inputKegiatan", "inputStatus", "inputDoc", "inputNopol", "inputHp", "inputQty", "inputLocationOverride"].forEach((id) => {
+        $(id).value = "";
+      });
+      state.gps.isManualLocation = false;
+      syncWatermarkFromForm();
+      showToast("Form dikosongkan.");
+    });
+
+    // =========================================================================
+    // KECERAHAN & KETAJAMAN
+    // =========================================================================
+    function applyVisualFilters() {
+      const b = state.visual.brightness;
+      const s = state.visual.sharpness;
+      document.documentElement.style.setProperty("--brightness", `${b}%`);
+      document.documentElement.style.setProperty("--contrast", `${s}%`);
+      $("brightnessVal").textContent = `${b}%`;
+      $("sharpnessVal").textContent = `${s}%`;
+    }
+
+    $("brightnessSlider").addEventListener("input", (e) => {
+      state.visual.brightness = Number(e.target.value);
+      applyVisualFilters();
+    });
+
+    $("sharpnessSlider").addEventListener("input", (e) => {
+      state.visual.sharpness = Number(e.target.value);
+      applyVisualFilters();
+    });
+
+    $("resetVisualBtn").addEventListener("click", () => {
+      state.visual.brightness = 100;
+      state.visual.sharpness = 100;
+      $("brightnessSlider").value = 100;
+      $("sharpnessSlider").value = 100;
+      applyVisualFilters();
+    });
+
+    // =========================================================================
+    // KAMERA UTAMA (ON / OFF / GANTI KAMERA)
+    // =========================================================================
+    async function startCamera(silent = false) {
+      stopCamera();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: state.facingMode,
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        state.stream = stream;
+        state.cameraOn = true;
+        const video = $("mainCameraVideo");
+        video.srcObject = stream;
+        await video.play();
+        $("cameraOffOverlay").classList.add("hidden");
+        $("toggleCameraText").textContent = "Kamera OFF";
+        $("toggleCameraBtn").className = "h-10 px-3.5 rounded-xl bg-rose-500 hover:bg-rose-400 active:scale-95 text-white text-xs font-extrabold flex items-center gap-1.5 transition";
+      } catch (_) {
+        state.cameraOn = false;
+        $("cameraOffOverlay").classList.remove("hidden");
+        $("toggleCameraText").textContent = "Kamera ON";
+        $("toggleCameraBtn").className = "h-10 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition";
+        if (!silent) {
+          showToast("Gagal mengakses kamera. Periksa izin kamera di browser.");
+        }
+      }
+    }
+
+    function stopCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+      state.cameraOn = false;
+      $("mainCameraVideo").srcObject = null;
+      $("cameraOffOverlay").classList.remove("hidden");
+      $("toggleCameraText").textContent = "Kamera ON";
+      $("toggleCameraBtn").className = "h-10 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition";
+    }
+
+    $("toggleCameraBtn").addEventListener("click", () => {
+      if (state.cameraOn) {
+        stopScanner();
+        stopCamera();
+        showToast("Kamera dimatikan.");
+      } else {
+        startCamera(false);
+      }
+    });
+
+    $("switchCamBtn").addEventListener("click", () => {
+      state.facingMode = state.facingMode === "environment" ? "user" : "environment";
+      if (state.scannerActive) {
+        startScanner();
+      } else {
+        startCamera(false);
+      }
+    });
+
+    // =========================================================================
+    // SCANNER BARCODE & KODE QR (JENDELA ATAS)
+    // =========================================================================
+    $("openScanBtn").addEventListener("click", async () => {
+      $("scannerSection").classList.remove("hidden");
+      $("productResultBox").classList.add("hidden");
+      $("qrResultBox").classList.add("hidden");
+      $("scannerSection").scrollIntoView({ behavior: "smooth", block: "start" });
+      await startScanner();
+    });
+
+    $("closeScannerBtn").addEventListener("click", () => {
+      stopScanner();
+      $("scannerSection").classList.add("hidden");
+      if (!state.cameraOn) {
+        startCamera(true);
+      }
+    });
+
+    async function startScanner() {
+      stopScanner();
+      if (!window.ZXing) {
+        $("scannerStatusBadge").textContent = "Library scanner offline — gunakan input manual di bawah.";
+        return;
+      }
+      try {
+        if (!state.codeReader) {
+          state.codeReader = new ZXing.BrowserMultiFormatReader();
+        }
+        state.scannerActive = true;
+        $("scannerStatusBadge").textContent = "Memindai barcode / QR...";
+
+        state.scanControls = await state.codeReader.decodeFromConstraints(
+          {
+            video: {
+              facingMode: state.facingMode,
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            }
+          },
+          "scannerVideo",
+          (result) => {
+            if (result && state.scannerActive) {
+              handleScannedValue(result.getText().trim());
+            }
+          }
+        );
+      } catch (_) {
+        $("scannerStatusBadge").textContent = "Kamera scanner tidak tersedia — gunakan pencarian manual.";
+      }
+    }
+
+    function stopScanner() {
+      state.scannerActive = false;
+      try {
+        if (state.scanControls && typeof state.scanControls.stop === "function") {
+          state.scanControls.stop();
+        }
+      } catch (_) {}
+      state.scanControls = null;
+      if (state.codeReader) {
+        try {
+          state.codeReader.reset();
+        } catch (_) {}
+      }
+    }
+
+    function handleScannedValue(rawText) {
+      if (!rawText) return;
+      const clean = rawText.trim();
+      const isUrl = /^https?:\/\/\S+/i.test(clean);
+
+      const matchedProduct = state.products.find(
+        (p) =>
+          (p.barcode && p.barcode.toLowerCase() === clean.toLowerCase()) ||
+          (p.plu && p.plu.toLowerCase() === clean.toLowerCase())
+      );
+
+      if (matchedProduct) {
+        $("qrResultBox").classList.add("hidden");
+        $("productResultBox").classList.remove("hidden");
+        $("resProductName").textContent = matchedProduct.descp || "(Tanpa Nama Produk)";
+        $("resProductPlu").textContent = matchedProduct.plu || "-";
+        $("resProductBarcode").textContent = matchedProduct.barcode || clean;
+        showToast("Produk ditemukan di data master!");
+        return;
+      }
+
+      if (isUrl) {
+        $("productResultBox").classList.add("hidden");
+        $("qrResultBox").classList.remove("hidden");
+        $("resQrContent").textContent = clean;
+        $("qrLinkPrompt").classList.remove("hidden");
+        $("qrTextOnlyAction").classList.add("hidden");
+        $("copyQrLinkBtn").dataset.url = clean;
+        return;
+      }
+
+      if (/^\d{6,14}$/.test(clean)) {
+        $("qrResultBox").classList.add("hidden");
+        $("productResultBox").classList.remove("hidden");
+        $("resProductName").textContent = "data tidak tersedia di data Excel";
+        $("resProductPlu").textContent = "-";
+        $("resProductBarcode").textContent = clean;
+        showToast("Data tidak tersedia di data Excel.");
+      } else {
+        $("productResultBox").classList.add("hidden");
+        $("qrResultBox").classList.remove("hidden");
+        $("resQrContent").textContent = clean;
+        $("qrLinkPrompt").classList.add("hidden");
+        $("qrTextOnlyAction").classList.remove("hidden");
+      }
+    }
+
+    $("manualLookupBtn").addEventListener("click", () => {
+      const val = $("manualCodeInput").value.trim();
+      if (val) handleScannedValue(val);
+    });
+
+    $("manualCodeInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const val = $("manualCodeInput").value.trim();
+        if (val) handleScannedValue(val);
+      }
+    });
+
+    $("closeProductResultBtn").addEventListener("click", () => {
+      $("productResultBox").classList.add("hidden");
+      $("manualCodeInput").value = "";
+      showToast("Jendela informasi ditutup.");
+    });
+
+    $("copyQrLinkBtn").addEventListener("click", async (e) => {
+      const url = e.currentTarget.dataset.url || "";
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("Link berhasil disalin ke clipboard!");
+      } catch (_) {
+        const tmp = document.createElement("textarea");
+        tmp.value = url;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        document.body.removeChild(tmp);
+        showToast("Link berhasil disalin!");
+      }
+      $("qrResultBox").classList.add("hidden");
+    });
+
+    $("closeQrBtn").addEventListener("click", () => {
+      $("qrResultBox").classList.add("hidden");
+    });
+
+    $("closeQrTextBtn").addEventListener("click", () => {
+      $("qrResultBox").classList.add("hidden");
+    });
+
+    // =========================================================================
+    // UPLOAD GOOGLE APPS SCRIPT (GAS) + ANTREAN OFFLINE
+    // =========================================================================
+    function setUploadStatusBadge(text, tone = "neutral") {
+      const tag = $("driveUploadStatusTag");
+      if (!tag) return;
+      tag.textContent = text;
+      if (tone === "success") {
+        tag.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+      } else if (tone === "warn") {
+        tag.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      } else {
+        tag.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700";
+      }
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function buildUploadPayload(blob, d, filename) {
+      const base64Image = await blobToBase64(blob);
+      return {
+        token: GAS_SECRET_TOKEN,
+        filename: filename || state.lastFilename,
+        folderDate: $("inputDate").value || undefined,
+        kd_user: state.user ? state.user.kd_user : "",
+        nm_user: state.user ? state.user.nm_user : "",
+        kd_store: state.user ? state.user.kd_store : "",
+        kegiatan: d ? d.kegiatan : "",
+        status: d ? d.status : "",
+        docNo: d ? d.docNo : "",
+        nopol: d ? d.nopol : "",
+        qty: d ? d.qty : "",
+        locationText: d ? d.locationText : "",
+        base64Image
+      };
+    }
+
+    async function postPayloadToGAS(payload) {
+      if (!GAS_UPLOAD_URL || GAS_UPLOAD_URL.startsWith("MASUKKAN_")) {
+        throw new Error("GAS_UPLOAD_URL belum dikonfigurasi.");
+      }
+      await fetch(GAS_UPLOAD_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      return true;
+    }
+
+    async function uploadPhotoToDrive(blob, d, filename) {
+      if (!GAS_UPLOAD_URL || GAS_UPLOAD_URL.startsWith("MASUKKAN_")) {
+        setUploadStatusBadge("GAS Belum Diatur", "warn");
+        return;
+      }
+
+      const payload = await buildUploadPayload(blob, d, filename);
+
+      if (!navigator.onLine) {
+        await enqueueUploadPayload(payload);
+        setUploadStatusBadge("Antrean Offline", "warn");
+        showToast("Offline — foto masuk antrean upload Drive.");
+        return;
+      }
+
+      setUploadStatusBadge("Mengupload...", "neutral");
+      try {
+        await postPayloadToGAS(payload);
+        setUploadStatusBadge("Terkirim ke Drive", "success");
+        showToast("Foto berhasil dikirim ke Google Drive!");
+      } catch (_) {
+        await enqueueUploadPayload(payload);
+        setUploadStatusBadge("Masuk Antrean", "warn");
+        showToast("Gagal kirim langsung — foto disimpan di antrean upload.");
+      }
+    }
+
+    async function flushUploadQueue(silent = false) {
+      if (!navigator.onLine) return;
+      if (!GAS_UPLOAD_URL || GAS_UPLOAD_URL.startsWith("MASUKKAN_")) return;
+
+      const items = await getQueuedUploads();
+      if (items.length === 0) return;
+
+      let sentCount = 0;
+      for (const item of items) {
+        try {
+          const { id, createdAt, ...cleanPayload } = item;
+          await postPayloadToGAS(cleanPayload);
+          await removeQueuedUpload(id);
+          sentCount++;
+        } catch (_) {
+          break;
+        }
+      }
+
+      if (sentCount > 0 && !silent) {
+        showToast(`${sentCount} foto antrean berhasil dikirim ke Google Drive.`);
+      }
+    }
+
+    $("flushQueueBtn").addEventListener("click", () => flushUploadQueue(false));
+
+    $("retryUploadBtn").addEventListener("click", async () => {
+      if (!state.lastBlob) {
+        showToast("Belum ada foto hasil tangkapan.");
+        return;
+      }
+      await uploadPhotoToDrive(state.lastBlob, state.lastWatermarkData, state.lastFilename);
+    });
+
+    // =========================================================================
+    // PENGAMBILAN FOTO + RENDER WATERMARK PRESISI + EKSPOR JPG
+    // =========================================================================
+    $("captureBtn").addEventListener("click", () => {
+      const video = $("mainCameraVideo");
+      if (!state.cameraOn || !video.videoWidth || !video.videoHeight) {
+        showToast("Aktifkan kamera terlebih dahulu sebelum mengambil foto.");
+        return;
+      }
+
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const canvas = $("captureCanvas");
+      canvas.width = vw;
+      canvas.height = vh;
+      const ctx = canvas.getContext("2d");
+
+      ctx.save();
+      ctx.filter = `brightness(${state.visual.brightness}%) contrast(${state.visual.sharpness}%)`;
+      ctx.drawImage(video, 0, 0, vw, vh);
+      ctx.restore();
+
+      const d = getWatermarkData();
+      const pad = Math.round(Math.min(vw, vh) * 0.03);
+
+      function drawOutlinedText(text, x, y, fontStr, color, align = "left", baseline = "alphabetic") {
+        ctx.save();
+        ctx.font = fontStr;
+        ctx.textAlign = align;
+        ctx.textBaseline = baseline;
+        ctx.lineWidth = Math.max(3, Math.round(vw * 0.0035));
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.92)";
+        ctx.strokeText(text, x, y);
+        ctx.fillStyle = color;
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      }
+
+      // 1. Pojok Kiri Atas: Nama Kegiatan & Status
+      let topY = pad;
+      if (d.kegiatan) {
+        const kFont = `800 ${Math.round(vw * 0.03)}px system-ui, sans-serif`;
+        ctx.font = kFont;
+        const boxW = Math.min(vw * 0.65, ctx.measureText(d.kegiatan).width + pad * 1.4);
+        const boxH = Math.round(vw * 0.046);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
+        roundRect(ctx, pad, topY, boxW, boxH, 10);
+        ctx.fill();
+        drawOutlinedText(d.kegiatan, pad + boxW / 2, topY + boxH / 2 + 1, kFont, "#082f49", "center", "middle");
+        topY += boxH + Math.round(pad * 0.45);
+      }
+
+      if (d.status) {
+        const sText = `Status: ${d.status}`;
+        const sFont = `700 ${Math.round(vw * 0.024)}px system-ui, sans-serif`;
+        ctx.font = sFont;
+        const boxW = Math.min(vw * 0.6, ctx.measureText(sText).width + pad * 1.2);
+        const boxH = Math.round(vw * 0.038);
+        ctx.fillStyle = "rgba(2, 6, 23, 0.82)";
+        roundRect(ctx, pad, topY, boxW, boxH, 8);
+        ctx.fill();
+        drawOutlinedText(sText, pad + pad * 0.6, topY + boxH / 2 + 1, sFont, "#fcd34d", "left", "middle");
+      }
+
+      // 2. Paling Bawah Memanjang Kiri ke Kanan: Nama Jalan (Wajib Tampil)
+      const streetBarH = Math.max(44, Math.round(vh * 0.052));
+      const streetBarY = vh - pad - streetBarH;
+      ctx.fillStyle = "rgba(2, 6, 23, 0.86)";
+      roundRect(ctx, pad, streetBarY, vw - pad * 2, streetBarH, 10);
+      ctx.fill();
+
+      const locFont = `700 ${Math.round(vw * 0.025)}px system-ui, sans-serif`;
+      const locDisplay = d.accuracyText ? `${d.locationText} (${d.accuracyText})` : d.locationText;
+      drawOutlinedText(
+        `📍 ${locDisplay}`,
+        pad * 1.6,
+        streetBarY + streetBarH / 2 + 1,
+        locFont,
+        "#ffffff",
+        "left",
+        "middle"
+      );
+
+      // 3. Kanan Bawah (Tepat di atas Nama Jalan): No. HP & Nama User
+      let rightBottomY = streetBarY - Math.round(pad * 0.55);
+      const userFont = `800 ${Math.round(vw * 0.026)}px system-ui, sans-serif`;
+      ctx.font = userFont;
+      const userBoxW = Math.min(vw * 0.52, ctx.measureText(d.userName).width + pad * 1.5);
+      const userBoxH = Math.round(vw * 0.042);
+
+      ctx.fillStyle = "rgba(2, 6, 23, 0.82)";
+      roundRect(ctx, vw - pad - userBoxW, rightBottomY - userBoxH, userBoxW, userBoxH, 8);
+      ctx.fill();
+      drawOutlinedText(
+        d.userName,
+        vw - pad - userBoxW / 2,
+        rightBottomY - userBoxH / 2 + 1,
+        userFont,
+        "#ffffff",
+        "center",
+        "middle"
+      );
+
+      if (d.hp) {
+        const hpY = rightBottomY - userBoxH - Math.round(pad * 0.45);
+        const hpFont = `700 ${Math.round(vw * 0.024)}px system-ui, sans-serif`;
+        drawOutlinedText(`HP: ${d.hp}`, vw - pad, hpY, hpFont, "#bae6fd", "right", "bottom");
+      }
+
+      // 4. Kiri Bawah: Waktu & Tanggal (Prioritas) + No. Doc / Nopol / Qty
+      let leftBottomY = streetBarY - Math.round(pad * 0.55);
+
+      const extraLines = [];
+      if (d.qty) extraLines.push({ label: `Qty: ${d.qty}`, color: "#fde68a" });
+      if (d.nopol) extraLines.push({ label: `Nopol: ${d.nopol}`, color: "#6ee7b7" });
+      if (d.docNo) extraLines.push({ label: `No. Doc: ${d.docNo}`, color: "#7dd3fc" });
+
+      const detailFont = `700 ${Math.round(vw * 0.025)}px system-ui, sans-serif`;
+      for (const line of extraLines) {
+        drawOutlinedText(line.label, pad, leftBottomY, detailFont, line.color, "left", "bottom");
+        leftBottomY -= Math.round(vw * 0.033);
+      }
+
+      const dateFont = `700 ${Math.round(vw * 0.032)}px system-ui, sans-serif`;
+      drawOutlinedText(d.dateStr, pad, leftBottomY, dateFont, "#ffffff", "left", "bottom");
+      leftBottomY -= Math.round(vw * 0.042);
+
+      const timeFont = `900 ${Math.round(vw * 0.056)}px system-ui, sans-serif`;
+      drawOutlinedText(d.timeStr, pad, leftBottomY, timeFont, "#fcd34d", "left", "bottom");
+
+      canvas.toBlob(
+        async (blob) => {
+          if (!blob) return;
+          const cleanTime = d.timeStr.replace(/:/g, "-");
+          const cleanDate = d.dateStr.replace(/\//g, "-");
+          const filename = `CS77_${cleanDate}_${cleanTime}.jpg`;
+
+          state.lastBlob = blob;
+          state.lastWatermarkData = d;
+          state.lastFilename = filename;
+
+          const url = URL.createObjectURL(blob);
+          $("capturedImagePreview").src = url;
+          $("downloadJpgBtn").href = url;
+          $("downloadJpgBtn").download = filename;
+          $("previewSection").classList.remove("hidden");
+          $("previewSection").scrollIntoView({ behavior: "smooth", block: "nearest" });
+          showToast("Foto ber-watermark berhasil dibuat!");
+
+          await uploadPhotoToDrive(blob, d, filename);
+        },
+        "image/jpeg",
+        0.92
+      );
+    });
+
+    function roundRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    $("discardPreviewBtn").addEventListener("click", () => {
+      $("previewSection").classList.add("hidden");
+    });
+
+    $("shareJpgBtn").addEventListener("click", async () => {
+      if (!state.lastBlob) return;
+      const file = new File([state.lastBlob], state.lastFilename, { type: "image/jpeg" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: "Timestamp Universal CS77",
+            text: `Dokumentasi ${state.lastFilename}`
+          });
+        } catch (_) {}
+      } else {
+        showToast("Gunakan tombol UNDUH JPG untuk menyimpan ke perangkat.");
+      }
+    });
+
+    // Jalankan inisialisasi saat halaman siap
+    initAuth();
+  </script>
+</body>
+</html>
